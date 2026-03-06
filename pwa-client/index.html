@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!-- index.html — PWA shell: full-screen trackpad layout with status bar and button row -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+
+  <!-- Viewport: no user scaling, fills the phone screen -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+
+  <!-- Theme colour shown in browser chrome and Android task-switcher -->
+  <meta name="theme-color" content="#1a1a2e" />
+
+  <!-- Apple PWA / full-screen meta tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PhoneTrackpad" />
+
+  <title>PhoneTrackpad</title>
+
+  <!-- PWA manifest -->
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Apple touch icon (used when user adds to Home Screen on iOS) -->
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <style>
+    /* ── Reset & base ──────────────────────────────────────────────────── */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;        /* block scroll / bounce on iOS */
+      background-color: #1a1a2e;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;      /* let JS own all touch handling */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ── Overall flex column filling the viewport ──────────────────────── */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ── Status bar — 10% height ───────────────────────────────────────── */
+    #status-bar {
+      flex: 0 0 10%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background-color: #12122a;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    #status-bar .brand {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #e0e0ff;
+    }
+
+    #status-bar .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    #status-dot {
+      font-size: 0.9rem;
+      line-height: 1;
+    }
+
+    #status-text {
+      font-size: 0.78rem;
+      transition: color 0.2s;
+    }
+
+    /* ── Touchpad area — 70% height ────────────────────────────────────── */
+    #touchpad-area {
+      flex: 0 0 70%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #1a1a2e;
+      position: relative;
+      cursor: crosshair;
+      /* Disable all default touch behaviours inside the pad */
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+
+    /* Subtle visual guide so users know where to swipe */
+    #touchpad-area::before {
+      content: '';
+      position: absolute;
+      inset: 16px;
+      border: 1px dashed #2e2e50;
+      border-radius: 12px;
+      pointer-events: none;
+    }
+
+    #touchpad-hint {
+      color: #3a3a60;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      pointer-events: none;
+      select: none;
+    }
+
+    /* ── Button bar — 20% height ───────────────────────────────────────── */
+    #button-bar {
+      flex: 0 0 20%;
+      display: flex;
+      align-items: stretch;
+      border-top: 1px solid #2a2a4a;
+    }
+
+    .action-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      transition: background-color 0.15s, opacity 0.1s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Active / pressed state for instant visual feedback */
+    .action-btn:active {
+      opacity: 0.7;
+    }
+
+    /* L-Click */
+    #lclick-btn {
+      background-color: #1e1e38;
+      color: #ccccff;
+      border-right: 1px solid #2a2a4a;
+    }
+
+    /* Scroll toggle — styled dynamically by ui.js */
+    #scroll-toggle-btn {
+      background-color: #2a2a40;
+      color: #aaaaaa;
+      border-right: 1px solid #2a2a4a;
+    }
+
+    /* R-Click */
+    #rclick-btn {
+      background-color: #1e1e38;
+      color: #ccccff;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ── Status bar (10%) ────────────────────────────────────────────── -->
+    <header id="status-bar">
+      <span class="brand">PhoneTrackpad</span>
+      <div class="status-indicator">
+        <span id="status-dot" aria-hidden="true"></span>
+        <span id="status-text"></span>
+      </div>
+    </header>
+
+    <!-- ── Touchpad area (70%) ─────────────────────────────────────────── -->
+    <main id="touchpad-area" role="application" aria-label="Trackpad surface">
+      <span id="touchpad-hint">Touchpad Area</span>
+    </main>
+
+    <!-- ── Button bar (20%) ───────────────────────────────────────────── -->
+    <footer id="button-bar">
+      <button id="lclick-btn" class="action-btn" type="button" aria-label="Left click">
+        L-Click
+      </button>
+      <button id="scroll-toggle-btn" class="action-btn" type="button" aria-label="Toggle scroll mode">
+        SCROLL OFF
+      </button>
+      <button id="rclick-btn" class="action-btn" type="button" aria-label="Right click">
+        R-Click
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- Load order: haptic → ui → app (app depends on UI and Haptic globals) -->
+  <script src="haptic.js"></script>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

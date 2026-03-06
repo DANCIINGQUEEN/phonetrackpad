@@ -1,0 +1,19 @@
+Icon generation note
+=====================
+
+Source icon: ../../assets/icon.png  (relative to electron-app/)
+
+The file icon-16.png must be generated from the source icon at build time.
+Do NOT hand-craft or commit a resized copy.
+
+Generation command (requires sharp-cli):
+  npx sharp-cli -i ../../assets/icon.png -o electron-app/assets/icon-16.png --width 16 --height 16
+
+Or using Electron's nativeImage at runtime:
+  const src = nativeImage.createFromPath(path.join(__dirname, '../../assets/icon.png'));
+  const resized = src.resize({ width: 16, height: 16 });
+  // Use resized directly — no file needed
+
+Until the build step runs, tray.js will fall back to nativeImage.createEmpty()
+and the tray will render without a custom icon. This is expected behaviour
+during development before the build script has been executed.

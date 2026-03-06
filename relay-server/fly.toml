@@ -1,0 +1,14 @@
+[build]
+  dockerfile = "Dockerfile"
+
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+
+  [[services.tcp_checks]]
+    interval = "10s"
+    timeout = "2s"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
