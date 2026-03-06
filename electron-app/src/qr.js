@@ -5,7 +5,7 @@ const https = require('https');
 const http = require('http');
 const QRCode = require('qrcode');
 
-const RELAY_URL = process.env.RELAY_URL || 'wss://relay.phonetrackpad.io';
+const RELAY_URL = process.env.RELAY_URL || 'wss://phonetrackpad.fly.dev';
 // QR_BASE_URL: public URL the phone opens (tunnel/prod). Falls back to RELAY_URL-derived URL.
 const QR_BASE_URL = process.env.QR_BASE_URL || null;
 

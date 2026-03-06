@@ -4,7 +4,7 @@ const { EventEmitter } = require('events');
 const WebSocket = require('ws');
 const mouse = require('./mouse');
 
-const RELAY_URL = process.env.RELAY_URL || 'wss://relay.phonetrackpad.io';
+const RELAY_URL = process.env.RELAY_URL || 'wss://phonetrackpad.fly.dev';
 
 // Whitelist of allowed message types — drop anything outside this list
 const ALLOWED_TYPES = new Set([
