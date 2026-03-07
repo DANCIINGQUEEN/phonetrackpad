@@ -10,11 +10,8 @@ const path = require('path');
 const OUTPUT_DIR = path.join(__dirname, '..', 'assets', 'cursors');
 const OUTPUT_FILE = path.join(OUTPUT_DIR, 'rainbow.ani');
 
-// 12 rainbow hue values (degrees) — 8 forward + 4 reverse fade
-const HUES = [0, 30, 60, 120, 180, 210, 270, 300, 270, 210, 120, 60];
-const FRAME_RATE_JIFFIES = 6; // 60ms per frame (1 jiffy = 1/60s → 6 jiffies = 100ms...
-// Actually 1 jiffy = 1/60s so 60ms = 3.6 jiffies → round to 4 jiffies = 67ms
-// Use 4 jiffies (~67ms) for ~15fps rainbow effect close to 60ms spec
+const FRAME_COUNT = 16;        // 16 frames for smooth cycle
+const FRAME_RATE_JIFFIES = 3;  // 3 jiffies = ~50ms per frame → full cycle ~800ms
 const CURSOR_SIZE = 32;
 
 // HSL → RGB helper
@@ -27,34 +24,56 @@ function hslToRgb(h, s, l) {
 }
 
 /**
- * Generate a simple 32x32 BGRA pixel buffer for one cursor frame.
- * Arrow cursor shape (white arrow) + glow halo in given color.
+ * Windows IDC_ARROW-like shape: tip at (0,0), arrowhead widens 1px/row,
+ * shoulder gradually narrows (diagonal cut), then a 5px shaft below.
  */
-function generateFramePixels(hue) {
-  const [gr, gg, gb] = hslToRgb(hue, 100, 60); // glow color
-  const buf = Buffer.alloc(CURSOR_SIZE * CURSOR_SIZE * 4, 0); // BGRA, all transparent
+function inArrow(px, py) {
+  if (px < 0 || py < 0 || px >= CURSOR_SIZE || py >= CURSOR_SIZE) return false;
+  // Arrowhead: grows 1px per row (45° diagonal right edge)
+  if (py <= 11 && px <= py) return true;
+  // Shoulder: right edge cuts diagonally from (11,11) to (4,16)
+  if (py >= 12 && py <= 16) {
+    const rightEdge = Math.round(11 - (py - 11) * 7 / 5);
+    return px <= rightEdge;
+  }
+  // Shaft: 5px wide, rows 17–26
+  if (py >= 17 && py <= 26 && px <= 4) return true;
+  return false;
+}
 
-  // Arrow cursor pixel mask (32x32, 1 = cursor pixel, 0 = transparent)
-  // Simple filled arrow shape pointing top-left
+/** True if the arrow pixel at (px,py) is on the outer 1px edge. */
+function isOutline(px, py) {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      if (!inArrow(px + dx, py + dy)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Generate a 32x32 BGRA buffer for one animation frame.
+ * - Black 1px outline (for contrast against any background)
+ * - Rainbow fill: hue varies per row AND shifts each frame → flowing wave effect
+ */
+function generateFramePixels(frameIdx) {
+  const baseHue = (frameIdx / FRAME_COUNT) * 360; // 0–360 spread across frames
+  const buf = Buffer.alloc(CURSOR_SIZE * CURSOR_SIZE * 4, 0); // all transparent
+
   for (let y = 0; y < CURSOR_SIZE; y++) {
     for (let x = 0; x < CURSOR_SIZE; x++) {
+      if (!inArrow(x, y)) continue;
       const idx = (y * CURSOR_SIZE + x) * 4;
-      const inArrow = x + y < 18 && x < 12; // rough arrow shape
-      const isEdge = (x + y >= 14 && x + y < 20 && x < 14) || // glow halo
-                     (x + y < 20 && (x === 12 || y === 12));
 
-      if (inArrow && x < 12) {
-        // White cursor pixel
-        buf[idx]   = 255; // B
-        buf[idx+1] = 255; // G
-        buf[idx+2] = 255; // R
-        buf[idx+3] = 255; // A
-      } else if (isEdge || (Math.abs(x - (18 - y)) < 3 && x < 16)) {
-        // Glow halo — use hue color with partial transparency
-        buf[idx]   = gb;  // B
-        buf[idx+1] = gg;  // G
-        buf[idx+2] = gr;  // R
-        buf[idx+3] = 180; // A (semi-transparent glow)
+      if (isOutline(x, y)) {
+        // Black outline for visibility on any background
+        buf[idx] = 0; buf[idx+1] = 0; buf[idx+2] = 0; buf[idx+3] = 255;
+      } else {
+        // Rainbow fill: hue shifts with row (gradient) + frame (animation)
+        const hue = (baseHue + y * 14) % 360;
+        const [r, g, b] = hslToRgb(hue, 95, 58);
+        buf[idx] = b; buf[idx+1] = g; buf[idx+2] = r; buf[idx+3] = 255;
       }
     }
   }
@@ -173,11 +192,12 @@ async function main() {
   }
 
   const curBuffers = [];
-  for (let i = 0; i < HUES.length; i++) {
-    const pixels = generateFramePixels(HUES[i]);
+  for (let i = 0; i < FRAME_COUNT; i++) {
+    const pixels = generateFramePixels(i);
     const cur = buildCurFile(pixels);
     curBuffers.push(cur);
-    console.log(`  Frame ${i + 1}/12 — hue ${HUES[i]}° ok`);
+    const hue = Math.round((i / FRAME_COUNT) * 360);
+    console.log(`  Frame ${i + 1}/${FRAME_COUNT} — baseHue ${hue}° ok`);
   }
 
   const ani = buildAniFile(curBuffers, FRAME_RATE_JIFFIES);

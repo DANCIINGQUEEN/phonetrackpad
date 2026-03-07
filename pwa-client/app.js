@@ -63,6 +63,37 @@
   let reconnectAttempt = 0;
   let shouldReconnect = true;
 
+  // ── Heartbeat ─────────────────────────────────────────────────────────────
+  let heartbeatTimer = null;
+  let pongTimeout = null;
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(function () {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping' }));
+        pongTimeout = setTimeout(function () {
+          // No pong within 5s — connection is dead
+          if (ws) {
+            ws.close();
+          }
+          UI.updateStatus('reconnecting');
+        }, 5000);
+      }
+    }, 3000);
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer !== null) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (pongTimeout !== null) {
+      clearTimeout(pongTimeout);
+      pongTimeout = null;
+    }
+  }
+
   // Expose WebSocket globally so ui.js click buttons can send messages
   window.AppWS = null;
 
@@ -100,6 +131,7 @@
       reconnectAttempt = 0;
       UI.updateStatus('connected');
       Haptic.onConnect();
+      startHeartbeat();
     });
 
     ws.addEventListener('message', function (event) {
@@ -110,6 +142,13 @@
             ws.send(JSON.stringify({ type: 'pong' }));
           }
         }
+        if (msg && msg.type === 'pong') {
+          // Server responded — clear the dead-connection timeout
+          if (pongTimeout !== null) {
+            clearTimeout(pongTimeout);
+            pongTimeout = null;
+          }
+        }
       } catch (_) {
         // Non-JSON messages are ignored
       }
@@ -118,6 +157,7 @@
     ws.addEventListener('close', function (event) {
       window.AppWS = null;
       ws = null;
+      stopHeartbeat();
       Haptic.onDisconnect();
 
       if (event.code === 4401) {

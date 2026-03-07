@@ -4,6 +4,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { app } = require('electron');
 
 // Only works on Windows
 const IS_WINDOWS = process.platform === 'win32';
@@ -23,11 +24,9 @@ let koffi = null;
 let user32 = null;
 let LoadImageW = null;
 let SetSystemCursor = null;
-let CopyCursor = null;
-let DestroyCursor = null;
+let CopyIcon = null;
+let SystemParametersInfoW = null;
 
-// Saved original cursor handles (one per cursor ID) before swap
-const originalCursors = new Map();
 let rainbowActive = false;
 
 /**
@@ -41,13 +40,13 @@ function loadWin32() {
   try {
     koffi = require('koffi');
     user32 = koffi.load('user32.dll');
-    LoadImageW      = user32.func('LoadImageW', 'void *', ['void *', 'str16', 'uint', 'int', 'int', 'uint']);
-    SetSystemCursor = user32.func('SetSystemCursor', 'bool', ['void *', 'uint']);
-    CopyCursor      = user32.func('CopyCursor', 'void *', ['void *']);
-    DestroyCursor   = user32.func('DestroyCursor', 'bool', ['void *']);
+    LoadImageW           = user32.func('LoadImageW', 'void *', ['void *', 'str16', 'uint', 'int', 'int', 'uint']);
+    SetSystemCursor      = user32.func('SetSystemCursor', 'bool', ['void *', 'uint']);
+    CopyIcon             = user32.func('CopyIcon', 'void *', ['void *']);
+    SystemParametersInfoW = user32.func('SystemParametersInfoW', 'bool', ['uint', 'uint', 'void *', 'uint']);
     return true;
   } catch (err) {
-    console.error('[cursor] Failed to load Win32 FFI:', err.message);
+    console.error('[cursor] Failed to load Win32 FFI:', err.message, '\nStack:', err.stack);
     return false;
   }
 }
@@ -60,9 +59,12 @@ function loadWin32() {
 function activateRainbowCursor() {
   if (!loadWin32()) return;
 
-  const aniPath = path.join(__dirname, '..', 'assets', 'cursors', 'rainbow.ani');
+  const basePath = app.isPackaged
+    ? path.join(process.resourcesPath, 'app', 'assets', 'cursors')
+    : path.join(__dirname, '..', 'assets', 'cursors');
+  const aniPath = path.join(basePath, 'rainbow.ani');
   if (!fs.existsSync(aniPath)) {
-    console.log('[cursor] rainbow.ani not found — run npm run build:cursor first');
+    console.error('[cursor] rainbow.ani not found at:', aniPath, '— run npm run build:cursor first');
     return;
   }
 
@@ -74,19 +76,9 @@ function activateRainbowCursor() {
       return;
     }
 
-    // Save original cursors and replace each one
+    // Replace each system cursor — SetSystemCursor takes ownership, so pass a copy each time
     for (const id of CURSOR_IDS) {
-      // CopyCursor of current system cursor (LoadCursor(NULL, id))
-      // We save what we have before replacing
-      if (!originalCursors.has(id)) {
-        // Load the default cursor for this ID to save it
-        const hDefault = LoadImageW(null, id.toString(), IMAGE_CURSOR, 0, 0, LR_DEFAULTSIZE);
-        if (hDefault) {
-          originalCursors.set(id, CopyCursor(hDefault));
-        }
-      }
-      // SetSystemCursor destroys the handle it replaces, so pass a copy each time
-      const hCopy = CopyCursor(hCursor);
+      const hCopy = CopyIcon(hCursor);
       SetSystemCursor(hCopy, id);
     }
 
@@ -106,14 +98,9 @@ function restoreDefaultCursor() {
   if (!rainbowActive) return;
 
   try {
-    for (const [id, hOriginal] of originalCursors.entries()) {
-      if (hOriginal) {
-        const hCopy = CopyCursor(hOriginal);
-        SetSystemCursor(hCopy, id);
-      }
-    }
+    // SPI_SETCURSORS (0x0057) reloads all system cursors from registry defaults
+    SystemParametersInfoW(0x0057, 0, null, 0);
     rainbowActive = false;
-    originalCursors.clear();
     console.log('[cursor] Default cursor restored');
   } catch (err) {
     console.error('[cursor] restoreDefaultCursor error:', err.message);

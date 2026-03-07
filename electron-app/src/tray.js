@@ -25,12 +25,12 @@ function setOpenQRCallback(cb) {
  * @returns {Electron.NativeImage} The tray icon
  */
 function loadTrayIcon() {
-  const iconPath = path.join(__dirname, '..', 'assets', 'icon-16.png');
+  const iconPath = path.join(__dirname, '..', 'assets', 'icon.png');
   try {
     if (fs.existsSync(iconPath)) {
-      return nativeImage.createFromPath(iconPath);
+      return nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
     }
-    console.log('[tray] icon-16.png not found, using empty placeholder');
+    console.log('[tray] icon.png not found, using empty placeholder');
     // Create a minimal 16x16 placeholder nativeImage
     return nativeImage.createEmpty();
   } catch (err) {

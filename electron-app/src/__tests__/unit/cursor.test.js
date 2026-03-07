@@ -17,14 +17,22 @@
 // inside jest.mock() factory functions after hoisting.
 
 let mockAniExists = false;
+let mockIsPackaged = false;
 
 const mockLoadImageW      = jest.fn().mockReturnValue(0x1234);
 const mockSetSystemCursor = jest.fn().mockReturnValue(1);
-const mockCopyCursor      = jest.fn((h) => h + 1);
+const mockCopyIcon        = jest.fn((h) => h + 1);
 const mockDestroyCursor   = jest.fn().mockReturnValue(1);
 const mockKoffiLoad       = jest.fn();
 
 // ── Top-level jest.mock declarations (hoisted by Babel) ───────────────────────
+
+jest.mock('electron', () => ({
+  app: {
+    get isPackaged() { return mockIsPackaged; },
+    getPath: jest.fn().mockReturnValue('/tmp'),
+  },
+}));
 
 jest.mock('koffi', () => ({
   load: (...args) => mockKoffiLoad(...args),
@@ -45,7 +53,7 @@ mockKoffiLoad.mockReturnValue({
   func: jest.fn((name) => {
     if (name === 'LoadImageW')      return mockLoadImageW;
     if (name === 'SetSystemCursor') return mockSetSystemCursor;
-    if (name === 'CopyCursor')      return mockCopyCursor;
+    if (name === 'CopyIcon')        return mockCopyIcon;
     if (name === 'DestroyCursor')   return mockDestroyCursor;
     return jest.fn().mockReturnValue(1);
   }),
@@ -103,7 +111,7 @@ describe('activateRainbowCursor — Windows, rainbow.ani not found', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => consoleSpy.mockRestore());
@@ -114,8 +122,11 @@ describe('activateRainbowCursor — Windows, rainbow.ani not found', () => {
 
   test('logs a warning when rainbow.ani is missing', () => {
     cursor.activateRainbowCursor();
+    // console.error is called with multiple args: (message, path, hint)
     expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining('rainbow.ani not found')
+      expect.stringContaining('rainbow.ani not found'),
+      expect.any(String),
+      expect.any(String)
     );
   });
 });
@@ -182,7 +193,7 @@ describe('activateRainbowCursor — Windows with koffi, rainbow.ani present', ()
       func: jest.fn((name) => {
         if (name === 'LoadImageW')      return mockLoadImageW;
         if (name === 'SetSystemCursor') return mockSetSystemCursor;
-        if (name === 'CopyCursor')      return mockCopyCursor;
+        if (name === 'CopyIcon')        return mockCopyIcon;
         if (name === 'DestroyCursor')   return mockDestroyCursor;
         return jest.fn().mockReturnValue(1);
       }),
@@ -197,7 +208,7 @@ describe('activateRainbowCursor — Windows with koffi, rainbow.ani present', ()
   beforeEach(() => {
     mockLoadImageW.mockClear();
     mockSetSystemCursor.mockClear();
-    mockCopyCursor.mockClear();
+    mockCopyIcon.mockClear();
     mockDestroyCursor.mockClear();
   });
 
@@ -221,8 +232,75 @@ describe('activateRainbowCursor — Windows with koffi, rainbow.ani present', ()
     expect(mockSetSystemCursor).toHaveBeenCalledTimes(4);
   });
 
-  test('calls CopyCursor to create per-ID copies of the loaded cursor', () => {
+  test('calls CopyIcon to create per-ID copies of the loaded cursor', () => {
     cursor.activateRainbowCursor();
-    expect(mockCopyCursor).toHaveBeenCalled();
+    expect(mockCopyIcon).toHaveBeenCalled();
+  });
+});
+
+// ── Tests: app.isPackaged path branching ──────────────────────────────────────
+
+describe('activateRainbowCursor — app.isPackaged path branching', () => {
+  beforeEach(() => {
+    mockAniExists = true;
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    mockLoadImageW.mockClear();
+    mockSetSystemCursor.mockClear();
+    mockCopyIcon.mockClear();
+    mockKoffiLoad.mockReturnValue({
+      func: jest.fn((name) => {
+        if (name === 'LoadImageW')      return mockLoadImageW;
+        if (name === 'SetSystemCursor') return mockSetSystemCursor;
+        if (name === 'CopyIcon')        return mockCopyIcon;
+        if (name === 'DestroyCursor')   return mockDestroyCursor;
+        return jest.fn().mockReturnValue(1);
+      }),
+    });
+  });
+
+  afterAll(() => {
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    mockIsPackaged = false;
+  });
+
+  test('dev mode (isPackaged=false): path contains __dirname-based assets/cursors segment', () => {
+    mockIsPackaged = false;
+    const cursor = freshCursor();
+
+    cursor.activateRainbowCursor();
+
+    // LoadImageW second arg (index 1) is the path passed to Win32
+    const calls = mockLoadImageW.mock.calls.filter(c => typeof c[1] === 'string' && c[2] === 2);
+    expect(calls.length).toBeGreaterThan(0);
+    const usedPath = calls[0][1];
+    // Dev mode must use a path derived from __dirname (contains 'assets')
+    expect(usedPath).toContain('assets');
+    expect(usedPath).toContain('cursors');
+    expect(usedPath).toContain('rainbow.ani');
+  });
+
+  test('packaged mode (isPackaged=true): path uses process.resourcesPath', () => {
+    mockIsPackaged = true;
+    // Stub process.resourcesPath for the test
+    const origResourcesPath = process.resourcesPath;
+    Object.defineProperty(process, 'resourcesPath', {
+      value: '/app/resources',
+      configurable: true,
+    });
+
+    const cursor = freshCursor();
+    cursor.activateRainbowCursor();
+
+    const calls = mockLoadImageW.mock.calls.filter(c => typeof c[1] === 'string' && c[2] === 2);
+    expect(calls.length).toBeGreaterThan(0);
+    const usedPath = calls[0][1];
+    expect(usedPath).toContain('resources');
+    expect(usedPath).toContain('rainbow.ani');
+
+    Object.defineProperty(process, 'resourcesPath', {
+      value: origResourcesPath,
+      configurable: true,
+    });
+    mockIsPackaged = false;
   });
 });

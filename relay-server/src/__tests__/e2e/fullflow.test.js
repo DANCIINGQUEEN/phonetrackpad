@@ -116,6 +116,21 @@ function safeClose(ws) {
   }
 }
 
+/**
+ * Connect phone and drain the phone_joined event from PC before resolving.
+ * Prevents phone_joined from leaking into subsequent waitForMessage() calls.
+ */
+function connectPhoneAndDrainJoined(port, sessionId, pcWs) {
+  return new Promise((resolve, reject) => {
+    const joinedMsg = waitForMessage(pcWs);
+    connectClient(port, sessionId, 'phone')
+      .then((phoneWs) => {
+        joinedMsg.then(() => resolve(phoneWs)).catch(() => resolve(phoneWs));
+      })
+      .catch(reject);
+  });
+}
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 
 describe('E2E: full relay flow (phone → relay → PC)', () => {
@@ -131,10 +146,11 @@ describe('E2E: full relay flow (phone → relay → PC)', () => {
   });
 
   // Each test gets a fresh session and a connected PC + phone pair.
+  // phone_joined event is drained from PC before each test to prevent leakage.
   beforeEach(async () => {
     ({ sessionId } = sessionModule.createSession());
     pc    = await connectClient(port, sessionId, 'pc');
-    phone = await connectClient(port, sessionId, 'phone');
+    phone = await connectPhoneAndDrainJoined(port, sessionId, pc);
   });
 
   afterEach(() => {
@@ -185,16 +201,13 @@ describe('E2E: full relay flow (phone → relay → PC)', () => {
 
   // ── Network drop / disconnect ──────────────────────────────────────────────
 
-  test('phone disconnects → PC receives no further messages (phone gone silently)', async () => {
-    // Close the phone connection
+  test('phone disconnects → PC receives phone_left event', async () => {
     phone.close();
-    // Confirm phone is gone
     await waitForClose(phone, 2000);
 
-    // Send a move from an already-closed socket would not arrive.
-    // We just verify the PC is still alive and receives nothing from the
-    // (now-closed) phone channel.
-    await expect(waitForMessage(pc, 500)).rejects.toThrow('waitForMessage timed out');
+    // Server sends phone_left event to PC on phone disconnect
+    const msg = await waitForMessage(pc, 1000);
+    expect(JSON.parse(msg)).toMatchObject({ event: 'phone_left' });
   });
 
   test('PC disconnects → phone receives close notification (code 1001)', async () => {

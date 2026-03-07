@@ -211,12 +211,20 @@ describe('Phone sends valid move event → PC receives it', () => {
     expect(data).toBe(msg);
   });
 
-  test('valid ping message is forwarded to PC', async () => {
+  test('ping from phone receives pong from server (not forwarded to PC)', async () => {
     const msg = JSON.stringify({ type: 'ping' });
-    const received = waitForMessage(pc);
+    // Server responds directly with pong to phone — PC should receive nothing
+    const pongReceived = waitForMessage(phone);
+    const pcReceived = waitForMessage(pc);
     phone.send(msg);
-    const data = await received;
-    expect(data).toBe(msg);
+    const pong = await pongReceived;
+    expect(JSON.parse(pong)).toEqual({ type: 'pong' });
+    // PC must NOT receive the ping
+    const pcMsg = await Promise.race([
+      pcReceived.then(() => 'received'),
+      new Promise(res => setTimeout(() => res('timeout'), 200)),
+    ]);
+    expect(pcMsg).toBe('timeout');
   });
 });
 

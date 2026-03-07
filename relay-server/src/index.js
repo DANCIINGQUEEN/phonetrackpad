@@ -99,9 +99,9 @@ app.use((req, res, next) => {
         'Content-Security-Policy',
         [
           "default-src 'self'",
-          "script-src 'self'",
-          "style-src 'self' 'unsafe-inline'",
-          "connect-src 'self' wss:",
+          "script-src 'self' https://cdn.tailwindcss.com",
+          "style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com",
+          "connect-src 'self' ws: wss:",
           "img-src 'self' data:",
           "font-src 'self'",
           "frame-ancestors 'none'"
@@ -307,8 +307,9 @@ server.on('upgrade', async (req, socket, head) => {
 // ---------------------------------------------------------------------------
 
 wss.on('connection', (ws, req, { sessionId, clientType, clientIp, fingerprint, deviceId }) => {
-  // Check QR expiry — phone must connect within 30s of session creation
-  if (!isQRValid(sessionId)) {
+  // Check QR expiry — only phone must connect within 30s of session creation
+  // PC is allowed to reconnect to an existing session even after QR expires
+  if (clientType === 'phone' && !isQRValid(sessionId)) {
     logger.warn({
       ts: new Date().toISOString(),
       event: 'auth_failed',
@@ -402,6 +403,13 @@ wss.on('connection', (ws, req, { sessionId, clientType, clientIp, fingerprint, d
         return; // ignore non-JSON
       }
 
+      // Respond to heartbeat pings from PC
+      if (parsed.type === 'ping') {
+        try { ws.send(JSON.stringify({ type: 'pong' })); } catch (_) {}
+        return;
+      }
+      if (parsed.type === 'pong') return;
+
       if (parsed.type === 'kick') {
         const code = parsed.code === 4403 ? 4403 : 4000;
         const currentSession = getSession(sessionId);
@@ -450,6 +458,13 @@ wss.on('connection', (ws, req, { sessionId, clientType, clientIp, fingerprint, d
       });
       return;
     }
+
+    // Respond to heartbeat pings from phone at server level (don't forward to PC)
+    if (parsed.type === 'ping') {
+      try { ws.send(JSON.stringify({ type: 'pong' })); } catch (_) {}
+      return;
+    }
+    if (parsed.type === 'pong') return;
 
     // Relay the raw message bytes to the PC — do not re-encode
     const currentSession = getSession(sessionId);
@@ -507,7 +522,7 @@ wss.on('connection', (ws, req, { sessionId, clientType, clientIp, fingerprint, d
 // Start server
 // ---------------------------------------------------------------------------
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   logger.info({
     ts: new Date().toISOString(),
     event: 'internal_error', // reuse as startup notice — no dedicated event

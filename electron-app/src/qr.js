@@ -5,9 +5,9 @@ const https = require('https');
 const http = require('http');
 const QRCode = require('qrcode');
 
-const RELAY_URL = process.env.RELAY_URL || 'wss://phonetrackpad.fly.dev';
+const RELAY_URL = (process.env.RELAY_URL || 'wss://phonetrackpad.fly.dev').trim();
 // QR_BASE_URL: public URL the phone opens (tunnel/prod). Falls back to RELAY_URL-derived URL.
-const QR_BASE_URL = process.env.QR_BASE_URL || null;
+const QR_BASE_URL = process.env.QR_BASE_URL ? process.env.QR_BASE_URL.trim() : null;
 
 let qrWindow = null;
 let countdownInterval = null;
@@ -117,171 +117,75 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
   const sessionDisplay = sessionId.substring(0, 8);
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhoneTrackpad — Connect</title>
+  <title>PhoneTrackpad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: #1a1a2e;
-      color: #e0e0e0;
-      width: 320px;
-      height: 500px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 16px;
-      user-select: none;
-    }
-    h2 {
-      font-size: 14px;
-      font-weight: 600;
-      color: #a0c4ff;
-      margin-bottom: 10px;
-      letter-spacing: 0.5px;
-    }
-    #qr-container {
-      position: relative;
-      width: 224px;
-      height: 224px;
-      margin-bottom: 10px;
-    }
-    #qr-img {
-      width: 224px;
-      height: 224px;
-      border-radius: 8px;
-      display: block;
-    }
-    #qr-expired-overlay {
-      display: none;
-      position: absolute;
-      inset: 0;
-      background: rgba(0,0,0,0.65);
-      border-radius: 8px;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 16px;
-    }
-    #qr-expired-overlay.visible {
-      display: flex;
-    }
-    #expired-text {
-      color: #ffcccc;
-      font-size: 12px;
-      font-weight: 600;
-      line-height: 1.5;
-    }
-    #countdown-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    #countdown-label { font-size: 12px; color: #888; }
-    #countdown-value {
-      font-size: 18px;
-      font-weight: 700;
-      color: #a0c4ff;
-      min-width: 28px;
-      text-align: center;
-    }
-    #countdown-value.urgent { color: #ff6b6b; }
-    #session-row {
-      font-size: 11px;
-      color: #666;
-      margin-bottom: 6px;
-    }
-    #devices-row {
-      font-size: 12px;
-      color: #aaa;
-      margin-bottom: 6px;
-    }
-    #phone-status {
-      font-size: 12px;
-      color: #69db7c;
-      margin-bottom: 8px;
-      min-height: 16px;
-      font-weight: 600;
-    }
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-      width: 100%;
-      justify-content: center;
-    }
-    label { font-size: 11px; color: #888; }
-    input[type="range"] {
-      flex: 1;
-      max-width: 120px;
-      accent-color: #a0c4ff;
-    }
-    #sensitivity-value { font-size: 11px; color: #a0c4ff; min-width: 30px; }
-    .btn {
-      padding: 5px 14px;
-      border: none;
-      border-radius: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      font-weight: 600;
-      transition: opacity 0.2s;
-    }
-    #btn-new-qr {
-      background: #a0c4ff;
-      color: #1a1a2e;
-    }
-    #btn-new-qr:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-    #btn-minimize {
-      background: #333;
-      color: #ccc;
-    }
-    #btn-minimize:hover { background: #444; }
+    #qr-expired-overlay { display: none; }
+    #qr-expired-overlay.visible { display: flex; }
+    #countdown-value.urgent { color: #f87171 !important; }
   </style>
 </head>
-<body>
-  <h2>Scan to Connect Phone</h2>
+<body class="bg-zinc-950 text-zinc-50 font-sans overflow-hidden select-none flex flex-col items-center gap-2 p-4"
+      style="width:320px;height:540px">
 
-  <div id="qr-container">
-    <img id="qr-img" alt="QR Code" />
-    <div id="qr-expired-overlay">
-      <span id="expired-text">QR Expired<br>Click New QR</span>
+  <h2 class="text-sm font-semibold text-blue-300 tracking-wide">QR 코드로 폰 연결</h2>
+
+  <!-- QR image -->
+  <div class="relative flex-shrink-0" style="width:224px;height:224px">
+    <img id="qr-img" alt="QR 코드" style="width:224px;height:224px;border-radius:8px;display:block" />
+    <div id="qr-expired-overlay"
+         class="absolute inset-0 bg-black/65 rounded-lg items-center justify-center text-center p-4">
+      <span id="expired-text" class="text-red-200 text-xs font-semibold leading-relaxed">QR 만료됨<br>새 QR 버튼을 누르세요</span>
     </div>
   </div>
 
-  <div id="countdown-row">
-    <span id="countdown-label">Expires in</span>
-    <span id="countdown-value">30</span>
-    <span id="countdown-label">s</span>
+  <!-- Countdown -->
+  <div class="flex items-center gap-2">
+    <span class="text-xs text-zinc-500">만료까지</span>
+    <span id="countdown-value" class="text-lg font-bold text-blue-300 text-center" style="min-width:28px">30</span>
+    <span class="text-xs text-zinc-500">초</span>
   </div>
 
-  <div id="session-row">Session: <span id="session-display"></span></div>
-  <div id="devices-row">Devices: <span id="device-count">0</span> / 2</div>
-  <div id="phone-status"></div>
+  <!-- Session & devices -->
+  <div class="text-zinc-600" style="font-size:11px">세션: <span id="session-display">${sessionDisplay}</span></div>
+  <div class="text-xs text-zinc-400">기기: <span id="device-count">0</span> / 2</div>
+  <div id="phone-status" class="text-xs text-green-400 font-semibold" style="min-height:16px"></div>
 
-  <div class="row">
-    <label for="sensitivity-slider">Speed</label>
-    <input type="range" id="sensitivity-slider" min="0.5" max="3.0" step="0.1" value="1.5" />
-    <span id="sensitivity-value">1.5x</span>
+  <!-- Sensitivity slider -->
+  <div class="flex items-center gap-2 w-full justify-center">
+    <label class="text-xs text-zinc-500" for="sensitivity-slider">속도</label>
+    <input type="range" id="sensitivity-slider" min="0.5" max="3.0" step="0.1" value="1.5"
+           class="flex-1 accent-blue-400" style="max-width:120px" />
+    <span id="sensitivity-value" class="text-xs text-blue-300" style="min-width:30px">1.5x</span>
   </div>
 
-  <div class="row">
-    <button class="btn" id="btn-new-qr" disabled>New QR</button>
-    <button class="btn" id="btn-minimize">Minimize</button>
+  <!-- Action buttons -->
+  <div class="flex gap-2 justify-center">
+    <button id="btn-new-qr" disabled
+            class="px-3 py-1.5 bg-blue-300 text-zinc-950 rounded-md text-xs font-semibold transition-opacity"
+            style="cursor:pointer">
+      새 QR
+    </button>
+    <button id="btn-minimize"
+            class="px-3 py-1.5 bg-zinc-800 text-zinc-300 rounded-md text-xs font-semibold transition-colors"
+            style="cursor:pointer">
+      최소화
+    </button>
   </div>
+
+  <!-- Password change button -->
+  <button id="btn-change-pw"
+          class="px-3 py-1.5 bg-zinc-900 text-zinc-400 rounded-md text-xs transition-colors border border-zinc-700"
+          style="cursor:pointer">
+    ⚙ 비밀번호 변경
+  </button>
 
   <script>
     // All DOM manipulation via textContent / setAttribute — no innerHTML
-
-    const ipcRenderer = window.__ipcRenderer;
     let countdownSec = 30;
     let countdownTimer = null;
 
@@ -289,6 +193,8 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
       countdownSec = seconds;
       clearInterval(countdownTimer);
       document.getElementById('btn-new-qr').disabled = true;
+      document.getElementById('btn-new-qr').style.opacity = '0.35';
+      document.getElementById('btn-new-qr').style.cursor = 'not-allowed';
       document.getElementById('qr-expired-overlay').classList.remove('visible');
       updateCountdownDisplay();
 
@@ -314,10 +220,12 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
 
     function onExpired() {
       document.getElementById('qr-expired-overlay').classList.add('visible');
-      document.getElementById('btn-new-qr').disabled = false;
+      const btn = document.getElementById('btn-new-qr');
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.style.cursor = 'pointer';
     }
 
-    // Receive data from main process via window.__qrData injected before load
     window.addEventListener('DOMContentLoaded', () => {
       const data = window.__qrData || {};
       if (data.qrDataUrl) {
@@ -333,7 +241,6 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
       startCountdown(30);
     });
 
-    // Handle messages from main process
     window.addEventListener('message', (event) => {
       const msg = event.data;
       if (!msg || !msg.type) return;
@@ -344,19 +251,20 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
         startCountdown(30);
       }
       if (msg.type === 'phone-connected') {
-        const el = document.getElementById('phone-status');
-        el.textContent = 'Phone Connected';
+        document.getElementById('phone-status').textContent = '폰 연결됨';
         document.getElementById('device-count').textContent = '1';
       }
       if (msg.type === 'phone-disconnected') {
-        const el = document.getElementById('phone-status');
-        el.textContent = '';
+        document.getElementById('phone-status').textContent = '';
         document.getElementById('device-count').textContent = '0';
       }
     });
 
     document.getElementById('btn-new-qr').addEventListener('click', () => {
-      document.getElementById('btn-new-qr').disabled = true;
+      const btn = document.getElementById('btn-new-qr');
+      btn.disabled = true;
+      btn.style.opacity = '0.35';
+      btn.style.cursor = 'not-allowed';
       window.electronAPI.requestNewQR();
     });
 
@@ -368,6 +276,10 @@ function buildQRWindowHTML(qrDataUrl, sessionId) {
       const val = parseFloat(e.target.value);
       document.getElementById('sensitivity-value').textContent = val.toFixed(1) + 'x';
       window.electronAPI.setSensitivity(val);
+    });
+
+    document.getElementById('btn-change-pw').addEventListener('click', () => {
+      window.electronAPI.changePassword();
     });
   </script>
 </body>
@@ -386,6 +298,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   requestNewQR: () => ipcRenderer.send('new-qr'),
   minimizeWindow: () => ipcRenderer.send('minimize-qr-window'),
   setSensitivity: (val) => ipcRenderer.send('set-sensitivity', val),
+  changePassword: () => ipcRenderer.invoke('change-password'),
 });
 
 // Forward main→renderer messages via postMessage
@@ -455,7 +368,7 @@ async function showQRWindow(onNewSession, onSensitivityChange) {
 
     qrWindow = new BrowserWindow({
       width: 320,
-      height: 500,
+      height: 540,
       resizable: false,
       alwaysOnTop: true,
       title: 'PhoneTrackpad',
@@ -500,6 +413,17 @@ async function showQRWindow(onNewSession, onSensitivityChange) {
         }
       } catch (err) {
         console.error('[qr] new-qr handler error:', err.message);
+      }
+    });
+
+    // IPC: change-password request
+    try { ipcMain.removeHandler('change-password'); } catch (_) {}
+    ipcMain.handle('change-password', async () => {
+      try {
+        const authModule = require('./auth');
+        await authModule.changePassword();
+      } catch (err) {
+        console.error('[qr] change-password handler error:', err.message);
       }
     });
 

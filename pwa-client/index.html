@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8" />
 
-  <!-- Viewport: no user scaling, fills the phone screen -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <!-- Viewport: no user scaling, fills the phone screen including safe areas -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
 
   <!-- Theme colour shown in browser chrome and Android task-switcher -->
   <meta name="theme-color" content="#1a1a2e" />
@@ -34,9 +34,10 @@
     html, body {
       width: 100vw;
       height: 100vh;
+      height: 100dvh;          /* dynamic viewport height — excludes browser chrome */
       overflow: hidden;        /* block scroll / bounce on iOS */
-      background-color: #1a1a2e;
-      color: #ffffff;
+      background-color: #09090b;
+      color: #fafafa;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
       touch-action: none;      /* let JS own all touch handling */
@@ -59,8 +60,8 @@
       align-items: center;
       justify-content: space-between;
       padding: 0 16px;
-      background-color: #12122a;
-      border-bottom: 1px solid #2a2a4a;
+      background-color: #18181b;
+      border-bottom: 1px solid #27272a;
     }
 
     #status-bar .brand {
@@ -93,7 +94,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #1a1a2e;
+      background-color: #09090b;
       position: relative;
       cursor: crosshair;
       /* Disable all default touch behaviours inside the pad */
@@ -106,13 +107,13 @@
       content: '';
       position: absolute;
       inset: 16px;
-      border: 1px dashed #2e2e50;
+      border: 1px dashed #27272a;
       border-radius: 12px;
       pointer-events: none;
     }
 
     #touchpad-hint {
-      color: #3a3a60;
+      color: #3f3f46;
       font-size: 0.85rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -120,12 +121,14 @@
       select: none;
     }
 
-    /* ── Button bar — 20% height ───────────────────────────────────────── */
+    /* ── Button bar — 20% height + safe area ──────────────────────────── */
     #button-bar {
-      flex: 0 0 20%;
+      flex: 0 0 auto;
+      min-height: 20%;
       display: flex;
       align-items: stretch;
-      border-top: 1px solid #2a2a4a;
+      border-top: 1px solid #27272a;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     .action-btn {
@@ -135,8 +138,7 @@
       justify-content: center;
       font-size: 0.8rem;
       font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
+      letter-spacing: 0.03em;
       border: none;
       outline: none;
       cursor: pointer;
@@ -152,22 +154,22 @@
 
     /* L-Click */
     #lclick-btn {
-      background-color: #1e1e38;
-      color: #ccccff;
-      border-right: 1px solid #2a2a4a;
+      background-color: #18181b;
+      color: #d4d4d8;
+      border-right: 1px solid #27272a;
     }
 
     /* Scroll toggle — styled dynamically by ui.js */
     #scroll-toggle-btn {
-      background-color: #2a2a40;
-      color: #aaaaaa;
-      border-right: 1px solid #2a2a4a;
+      background-color: #27272a;
+      color: #a1a1aa;
+      border-right: 1px solid #27272a;
     }
 
     /* R-Click */
     #rclick-btn {
-      background-color: #1e1e38;
-      color: #ccccff;
+      background-color: #18181b;
+      color: #d4d4d8;
     }
   </style>
 </head>
@@ -185,19 +187,19 @@
 
     <!-- ── Touchpad area (70%) ─────────────────────────────────────────── -->
     <main id="touchpad-area" role="application" aria-label="Trackpad surface">
-      <span id="touchpad-hint">Touchpad Area</span>
+      <span id="touchpad-hint">터치패드 영역</span>
     </main>
 
     <!-- ── Button bar (20%) ───────────────────────────────────────────── -->
     <footer id="button-bar">
       <button id="lclick-btn" class="action-btn" type="button" aria-label="Left click">
-        L-Click
+        좌클릭
       </button>
       <button id="scroll-toggle-btn" class="action-btn" type="button" aria-label="Toggle scroll mode">
-        SCROLL OFF
+        스크롤 OFF
       </button>
       <button id="rclick-btn" class="action-btn" type="button" aria-label="Right click">
-        R-Click
+        우클릭
       </button>
     </footer>
 

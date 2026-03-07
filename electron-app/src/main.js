@@ -10,7 +10,7 @@ const relay = require('./relay');
 const mouse = require('./mouse');
 const auth = require('./auth');
 const trust = require('./trust');
-const cursor = require('./cursor');
+
 
 // Default config schema
 const DEFAULT_CONFIG = {
@@ -102,8 +102,6 @@ app.whenReady().then(async () => {
     // 2. Initialize Phase 2 modules with config accessors
     auth.init(() => config, saveConfig);
     trust.init(() => config, saveConfig);
-    cursor.registerCleanupHandlers();
-
     // 3. Create tray
     tray.createTray();
     tray.setOpenQRCallback(() => {
@@ -234,12 +232,10 @@ function setupRelayHandlers() {
     tray.showNotification('PhoneTrackpad', 'Phone connected');
     qr.notifyPhoneConnected();
     qr.closeQRWindow();
-    cursor.activateRainbowCursor();
   });
 
   relay.on('phone_left', () => {
     console.log('[main] Phone disconnected');
-    cursor.restoreDefaultCursor();
     tray.updateTrayStatus(false, 0);
     tray.showNotification('PhoneTrackpad', 'Phone disconnected');
     openQRWindow();
@@ -263,7 +259,6 @@ function setupRelayHandlers() {
 
 app.on('before-quit', () => {
   console.log('[main] PhoneTrackpad shutting down');
-  cursor.restoreDefaultCursor();
   relay.disconnect();
 });
 

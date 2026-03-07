@@ -25,44 +25,44 @@
     switch (state) {
       case 'connected':
         statusDot.textContent = '\u{1F7E2}'; // green circle
-        statusText.textContent = 'Connected';
-        statusText.style.color = '#4CAF50';
+        statusText.textContent = '연결됨';
+        statusText.style.color = '#22c55e';
         break;
 
       case 'reconnecting':
         statusDot.textContent = '\u{1F7E1}'; // yellow circle
-        statusText.textContent = 'Reconnecting\u2026';
-        statusText.style.color = '#FFC107';
+        statusText.textContent = '재연결 중\u2026';
+        statusText.style.color = '#eab308';
         break;
 
       case 'offline':
         statusDot.textContent = '\u{1F534}'; // red circle
-        statusText.textContent = 'Offline';
-        statusText.style.color = '#F44336';
+        statusText.textContent = '오프라인';
+        statusText.style.color = '#ef4444';
         break;
 
       case 'expired':
         statusDot.textContent = '\u{1F480}'; // skull
-        statusText.textContent = 'QR Expired \u2014 generate new QR on PC';
-        statusText.style.color = '#FF5722';
+        statusText.textContent = 'QR 만료됨 \u2014 PC에서 새 QR을 생성하세요';
+        statusText.style.color = '#f97316';
         break;
 
       case 'full':
         statusDot.textContent = '\u{1F534}'; // red circle
-        statusText.textContent = 'Room full \u2014 only 1 phone allowed';
-        statusText.style.color = '#F44336';
+        statusText.textContent = '방 꽉 참 \u2014 폰 1대만 연결 가능';
+        statusText.style.color = '#ef4444';
         break;
 
       case 'blocked':
         statusDot.textContent = '\u26D4'; // no entry sign
-        statusText.textContent = '\u26D4 Blocked \u2014 contact PC owner';
-        statusText.style.color = '#F44336';
+        statusText.textContent = '\u26D4 차단됨 \u2014 PC 소유자에게 문의';
+        statusText.style.color = '#ef4444';
         break;
 
       default:
         statusDot.textContent = '\u{1F534}';
-        statusText.textContent = 'Unknown state';
-        statusText.style.color = '#F44336';
+        statusText.textContent = '알 수 없는 상태';
+        statusText.style.color = '#ef4444';
     }
   }
 
@@ -84,13 +84,13 @@
     if (!scrollToggleBtn) return;
 
     if (_scrollMode) {
-      scrollToggleBtn.textContent = 'SCROLL ON';
-      scrollToggleBtn.style.backgroundColor = '#4CAF50';
+      scrollToggleBtn.textContent = '스크롤 ON';
+      scrollToggleBtn.style.backgroundColor = '#16a34a';
       scrollToggleBtn.style.color = '#ffffff';
     } else {
-      scrollToggleBtn.textContent = 'SCROLL OFF';
-      scrollToggleBtn.style.backgroundColor = '#2a2a40';
-      scrollToggleBtn.style.color = '#aaaaaa';
+      scrollToggleBtn.textContent = '스크롤 OFF';
+      scrollToggleBtn.style.backgroundColor = '#27272a';
+      scrollToggleBtn.style.color = '#a1a1aa';
     }
   }
 
