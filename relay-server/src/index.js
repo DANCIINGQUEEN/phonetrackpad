@@ -3,6 +3,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const http = require('http');
 const express = require('express');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -85,7 +86,11 @@ app.use((req, res, next) => {
 // Static file serving for pwa-client/
 // ---------------------------------------------------------------------------
 
-const PWA_DIR = path.resolve(__dirname, '..', '..', 'pwa-client');
+// Docker build: pwa-client is copied to ./public; local dev: fall back to ../../pwa-client
+const _publicDir = path.resolve(__dirname, '..', 'public');
+const PWA_DIR = fs.existsSync(_publicDir)
+  ? _publicDir
+  : path.resolve(__dirname, '..', '..', 'pwa-client');
 
 app.use(express.static(PWA_DIR, { index: 'index.html' }));
 

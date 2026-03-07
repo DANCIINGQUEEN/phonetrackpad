@@ -18,6 +18,9 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
+      - name: Copy pwa-client into relay-server/public
+        run: cp -r pwa-client relay-server/public
+
       - name: Deploy to Fly.io
         working-directory: relay-server
         run: flyctl deploy --remote-only
